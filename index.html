@@ -244,6 +244,13 @@
             fanfare: 'team_draw_audio_fanfare'
         };
 
+        // 깃허브 저장소(같은 폴더)에 올린 기본 고정 MP3 파일명
+        const DEFAULT_AUDIO_FILES = {
+            drum: 'drum.mp3',
+            pop: 'pop.mp3',
+            fanfare: 'fanfare.mp3'
+        };
+
         function applyAudioData(type, dataUrl, fileName, showNotice = true) {
             const audioObj = new Audio(dataUrl);
             audioObj.volume = 1.0;
@@ -269,24 +276,6 @@
                 const labelEl = document.getElementById('custom-audio-label');
                 if (labelEl) labelEl.textContent = shortName;
                 if (showNotice) showToast(`🥁 드럼롤 "${fileName}" 저장 완료!`);
-            }
-        }
-
-        function loadSavedAudios() {
-            let loadedCount = 0;
-            ['drum', 'pop', 'fanfare'].forEach(type => {
-                try {
-                    const raw = localStorage.getItem(AUDIO_STORAGE_KEYS[type]);
-                    if (!raw) return;
-                    const saved = JSON.parse(raw);
-                    if (saved && saved.dataUrl && saved.name) {
-                        applyAudioData(type, saved.dataUrl, saved.name, false);
-                        loadedCount++;
-                    }
-                } catch (e) {}
-            });
-            if (loadedCount > 0) {
-                showToast(`💾 저장된 음악 ${loadedCount}개를 자동으로 불러왔습니다!`);
             }
         }
 
@@ -386,7 +375,7 @@
             try {
                 const ctx = ensureAudio();
                 if (!ctx) return;
-                const notes = [523.25, 659.25, 783.99, 1046.50];
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // 도-미-솔-높은도
                 notes.forEach((freq, i) => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
@@ -412,6 +401,32 @@
                 setTimeout(() => confetti({ particleCount: 65, angle: 120, spread: 55, origin: { x: 1, y: 0.7 } }), 320);
             } else {
                 confetti({ particleCount: 28, spread: 50, origin: { y: 0.65 } });
+            }
+        }
+
+        function loadSavedAudios() {
+            let loadedCount = 0;
+            ['drum', 'pop', 'fanfare'].forEach(type => {
+                let loadedFromStorage = false;
+                try {
+                    const raw = localStorage.getItem(AUDIO_STORAGE_KEYS[type]);
+                    if (raw) {
+                        const saved = JSON.parse(raw);
+                        if (saved && saved.dataUrl && saved.name) {
+                            applyAudioData(type, saved.dataUrl, saved.name, false);
+                            loadedFromStorage = true;
+                            loadedCount++;
+                        }
+                    }
+                } catch (e) {}
+
+                // 브라우저에 직접 올린 파일이 없으면 같은 폴더의 기본 MP3(drum.mp3 등) 자동 연결
+                if (!loadedFromStorage) {
+                    applyAudioData(type, DEFAULT_AUDIO_FILES[type], DEFAULT_AUDIO_FILES[type], false);
+                }
+            });
+            if (loadedCount > 0) {
+                showToast(`💾 저장된 음악 ${loadedCount}개를 자동으로 불러왔습니다!`);
             }
         }
 
