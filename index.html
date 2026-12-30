@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>시무식 조별 자리배치 추첨기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Canvas Confetti (폭죽 효과) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Font: Pretendard 스타일 / Noto Sans KR -->
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+            background:
+                radial-gradient(at 10% 10%, rgba(254, 215, 170, 0.55) 0px, transparent 48%),
+                radial-gradient(at 90% 15%, rgba(199, 210, 254, 0.65) 0px, transparent 50%),
+                radial-gradient(at 50% 90%, rgba(251, 207, 232, 0.45) 0px, transparent 55%),
+                linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            color: #0f172a;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 20px 50px -20px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .seat-card {
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.12);
+        }
+        .seat-empty {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1.5px dashed #cbd5e1;
+            color: #94a3b8;
+        }
+        .seat-fixed {
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+            border: 1.5px solid #e2e8f0;
+            color: #334155;
+        }
+        .seat-reveal {
+            animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.65) translateY(8px); opacity: 0; }
+            65% { transform: scale(1.08) translateY(-2px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .stage-pill {
+            background: linear-gradient(90deg, #1e293b 0%, #334155 50%, #1e293b 100%);
+            box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.35);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8 flex flex-col items-center justify-center">
+
+    <div class="w-full max-w-5xl space-y-6">
+        <!-- 헤더 -->
+        <header class="glass-card rounded-3xl p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold mb-2 border border-indigo-100">
+                    ✨ 시무식 특별 추첨
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                    조별 자리배치 랜덤 뽑기
+                </h1>
+                <p class="text-slate-500 text-sm mt-1">
+                    1조~11조 랜덤 · 12~16조 지정 고정석
+                </p>
+            </div>
+
+            <!-- 컨트롤 버튼 -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex flex-wrap items-center gap-1.5 bg-white/80 border border-slate-200 rounded-2xl px-3 py-1.5 shadow-sm">
+                    <label title="드럼롤 MP3 파일 선택" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition active:scale-95 cursor-pointer flex items-center gap-1">
+                        🥁 <span id="custom-audio-label">드럼롤 MP3</span>
+                        <input id="custom-audio-input" type="file" accept="audio/*" class="hidden" onchange="handleCustomAudioUpload(event, 'drum')">
+                    </label>
+                    <button onclick="previewSound('drum')" title="드럼롤 미리듣기" class="px-2 py-1 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition active:scale-95">
+                        🔊
+                    </button>
+                    <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+                    <label title="등장 소리 MP3 파일 선택" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition active:scale-95 cursor-pointer flex items-center gap-1">
+                        ✨ <span id="pop-audio-label">등장음 MP3</span>
+                        <input id="pop-audio-input" type="file" accept="audio/*" class="hidden" onchange="handleCustomAudioUpload(event, 'pop')">
+                    </label>
+                    <button onclick="previewSound('pop')" title="등장음 미리듣기" class="px-2 py-1 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition active:scale-95">
+                        🔊
+                    </button>
+                    <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+                    <label title="마지막 빵빠레 MP3 파일 선택" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition active:scale-95 cursor-pointer flex items-center gap-1">
+                        🎉 <span id="fanfare-audio-label">빵빠레 MP3</span>
+                        <input id="fanfare-audio-input" type="file" accept="audio/*" class="hidden" onchange="handleCustomAudioUpload(event, 'fanfare')">
+                    </label>
+                    <button onclick="previewSound('fanfare')" title="빵빠레 미리듣기" class="px-2 py-1 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition active:scale-95">
+                        🔊
+                    </button>
+                </div>
+                <button id="btn-start" onclick="startAutoDraw()" class="px-6 py-3 rounded-2xl font-bold text-sm sm:text-base bg-slate-900 hover:bg-indigo-600 text-white shadow-lg shadow-slate-900/20 transition active:scale-95 flex items-center gap-2">
+                    <span>▶</span> 1초 자동 공개
+                </button>
+                <button onclick="resetSeats()" class="px-4 py-3 rounded-2xl font-bold text-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition active:scale-95">
+                    초기화
+                </button>
+                <button onclick="copyResult()" class="px-4 py-3 rounded-2xl font-bold text-sm bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-100 transition active:scale-95">
+                    결과 복사
+                </button>
+            </div>
+        </header>
+
+        <!-- 토스트 알림 -->
+        <div id="toast-box" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white px-5 py-3 rounded-2xl shadow-2xl text-sm font-semibold backdrop-blur"></div>
+
+        <!-- 진행 상태 바 -->
+        <div class="glass-card rounded-2xl px-5 py-3 flex items-center justify-between gap-4">
+            <span class="text-xs sm:text-sm font-bold text-slate-600">진행 현황</span>
+            <div class="flex-1 h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-rose-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <span id="progress-text" class="text-xs sm:text-sm font-extrabold text-indigo-600 min-w-[48px] text-right">0 / 11</span>
+        </div>
+
+        <!-- 메인 배치도 -->
+        <main class="glass-card rounded-3xl p-5 sm:p-9 space-y-7">
+            <!-- 무대 / 스크린 방향 -->
+            <div class="mx-auto max-w-sm stage-pill rounded-2xl py-2.5 px-6 text-center text-white text-xs sm:text-sm font-bold tracking-[0.2em]">
+                ▲ 무대 / 스크린 방향 ▲
+            </div>
+
+            <!-- 4 / 5 / 4 / 3 좌석 그리드 -->
+            <div id="seat-map" class="space-y-5 overflow-x-auto pb-2"></div>
+
+            <!-- 왼쪽 아래 출입문 표시 -->
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-50 border border-dashed border-emerald-400 text-emerald-700 font-bold text-xs sm:text-sm">
+                    <span>🚪</span> 출입문
+                </div>
+                <span class="text-xs text-slate-400 font-medium">※ 1초마다 뒷자리부터 자동 공개됩니다</span>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. 좌석 설정 (4 / 5 / 4 지그재그 + 4줄 고정석 14·15·16조)
+        // ============================================================
+        const SEAT_CONFIG = [
+            {
+                row: 1,
+                label: '1줄 · 앞줄',
+                zigzag: false,
+                seats: [
+                    { id: '1-1', name: '1줄 1번' },
+                    { id: '1-2', name: '1줄 2번' },
+                    { id: '1-3', name: '1줄 3번' },
+                    { id: '1-4', name: '1줄 4번' }
+                ]
+            },
+            {
+                row: 2,
+                label: '2줄 · 중간줄',
+                zigzag: true,
+                seats: [
+                    { id: '2-1', name: '2줄 1번' },
+                    { id: '2-2', name: '2줄 2번' },
+                    { id: '2-3', name: '2줄 3번' },
+                    { id: '2-4', name: '2줄 4번' },
+                    { id: '2-5', name: '2줄 5번' }
+                ]
+            },
+            {
+                row: 3,
+                label: '3줄 · 뒷줄',
+                zigzag: false,
+                seats: [
+                    { id: '3-1', name: '3줄 1번' },
+                    { id: '3-2', name: '3줄 2번' },
+                    { id: '3-3', name: '3줄 3번', fixed: true, fixedText: '12조', sub: '고정석' },
+                    { id: '3-4', name: '3줄 4번', fixed: true, fixedText: '13조', sub: '고정석' }
+                ]
+            },
+            {
+                row: 4,
+                label: '4줄 · 맨 뒷줄 고정',
+                zigzag: false,
+                seats: [
+                    { id: '4-1', name: '4줄 1번', fixed: true, fixedText: '14조', sub: '장애인일자리' },
+                    { id: '4-2', name: '4줄 2번', fixed: true, fixedText: '15조', sub: '장애인일자리<br>+평화주간' },
+                    { id: '4-3', name: '4줄 3번', fixed: true, fixedText: '16조', sub: '평화주간' }
+                ]
+            }
+        ];
+
+        // 공개 순서 (뒷자리 우선 선점 → 꼴찌는 1줄 1번)
+        const REVEAL_ORDER = [
+            '3-2', '3-1',
+            '2-5', '2-4', '2-3', '2-2', '2-1',
+            '1-4', '1-3', '1-2', '1-1'
+        ];
+
+        // 세련된 파스텔/비비드 그라데이션 팔레트 (1조~11조)
+        const TEAM_STYLES = [
+            'from-rose-400 to-pink-500',
+            'from-orange-400 to-amber-500',
+            'from-amber-400 to-yellow-500',
+            'from-lime-500 to-emerald-500',
+            'from-emerald-400 to-teal-500',
+            'from-cyan-400 to-sky-500',
+            'from-sky-400 to-blue-500',
+            'from-blue-500 to-indigo-500',
+            'from-indigo-400 to-violet-500',
+            'from-violet-400 to-purple-500',
+            'from-fuchsia-400 to-rose-500'
+        ];
+
+        let seatAssignments = {};
+        let drawTimer = null;
+        let toastTimer = null;
+
+        // ============================================================
+        // 2. 알림 & 효과음 & 폭죽
+        // ============================================================
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+        }
+
+        let audioCtx = null;
+        let customAudio = null;
+        let customAudioName = '';
+        let customPopAudio = null;
+        let customFanfareAudio = null;
+
+        // 브라우저 저장소(localStorage) 키
+        const AUDIO_STORAGE_KEYS = {
+            drum: 'team_draw_audio_drum',
+            pop: 'team_draw_audio_pop',
+            fanfare: 'team_draw_audio_fanfare'
+        };
+
+        function applyAudioData(type, dataUrl, fileName, showNotice = true) {
+            const audioObj = new Audio(dataUrl);
+            audioObj.volume = 1.0;
+            audioObj.load();
+            const shortName = fileName.length > 12 ? fileName.slice(0, 12) + '…' : fileName;
+
+            if (type === 'pop') {
+                if (customPopAudio) customPopAudio.pause();
+                customPopAudio = audioObj;
+                const labelEl = document.getElementById('pop-audio-label');
+                if (labelEl) labelEl.textContent = shortName;
+                if (showNotice) showToast(`✨ 등장음 "${fileName}" 저장 완료!`);
+            } else if (type === 'fanfare') {
+                if (customFanfareAudio) customFanfareAudio.pause();
+                customFanfareAudio = audioObj;
+                const labelEl = document.getElementById('fanfare-audio-label');
+                if (labelEl) labelEl.textContent = shortName;
+                if (showNotice) showToast(`🎉 빵빠레 "${fileName}" 저장 완료!`);
+            } else {
+                if (customAudio) customAudio.pause();
+                customAudio = audioObj;
+                customAudioName = fileName;
+                const labelEl = document.getElementById('custom-audio-label');
+                if (labelEl) labelEl.textContent = shortName;
+                if (showNotice) showToast(`🥁 드럼롤 "${fileName}" 저장 완료!`);
+            }
+        }
+
+        function loadSavedAudios() {
+            let loadedCount = 0;
+            ['drum', 'pop', 'fanfare'].forEach(type => {
+                try {
+                    const raw = localStorage.getItem(AUDIO_STORAGE_KEYS[type]);
+                    if (!raw) return;
+                    const saved = JSON.parse(raw);
+                    if (saved && saved.dataUrl && saved.name) {
+                        applyAudioData(type, saved.dataUrl, saved.name, false);
+                        loadedCount++;
+                    }
+                } catch (e) {}
+            });
+            if (loadedCount > 0) {
+                showToast(`💾 저장된 음악 ${loadedCount}개를 자동으로 불러왔습니다!`);
+            }
+        }
+
+        function handleCustomAudioUpload(event, type = 'drum') {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const dataUrl = e.target.result;
+                    applyAudioData(type, dataUrl, file.name, true);
+                    try {
+                        localStorage.setItem(
+                            AUDIO_STORAGE_KEYS[type],
+                            JSON.stringify({ name: file.name, dataUrl })
+                        );
+                    } catch (storageErr) {
+                        showToast('재생은 가능하지만 용량이 커서 자동 저장은 건너뛰었습니다.');
+                    }
+                } catch (err) {
+                    showToast('오디오 파일을 불러오지 못했습니다.');
+                }
+            };
+            reader.onerror = function () {
+                showToast('파일을 읽는 중 오류가 발생했습니다.');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audioCtx = new Ctx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function playPopSound() {
+            if (customPopAudio) {
+                try {
+                    const clone = customPopAudio.cloneNode();
+                    clone.volume = 1.0;
+                    clone.play().catch(() => {});
+                    return;
+                } catch (e) {}
+            }
+            try {
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                [392.0, 587.33].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.03);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.03);
+                    gain.gain.linearRampToValueAtTime(0.11, now + i * 0.03 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.03 + 0.65);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.03);
+                    osc.stop(now + i * 0.03 + 0.7);
+                });
+            } catch (e) {}
+        }
+
+        function previewSound(type = 'drum') {
+            const target = type === 'pop'
+                ? customPopAudio
+                : (type === 'fanfare' ? customFanfareAudio : customAudio);
+            const label = type === 'pop'
+                ? '✨ 등장음 MP3'
+                : (type === 'fanfare' ? '🎉 빵빠레 MP3' : '🥁 드럼롤 MP3');
+            if (!target) {
+                showToast(`먼저 [${label}] 파일을 선택해 주세요.`);
+                return;
+            }
+            target.pause();
+            target.currentTime = 0;
+            target.volume = 1.0;
+            target.play().catch((err) => {
+                showToast(`재생 실패: ${err.message || '브라우저 차단'}`);
+            });
+        }
+
+        function playFanfare() {
+            if (customFanfareAudio) {
+                try {
+                    customFanfareAudio.pause();
+                    customFanfareAudio.currentTime = 0;
+                    customFanfareAudio.volume = 1.0;
+                    customFanfareAudio.play().catch(() => {});
+                    return;
+                } catch (e) {}
+            }
+            try {
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = ctx.currentTime + i * 0.11;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.48);
+                });
+            } catch (e) {}
+        }
+
+        function fireConfetti(big = false) {
+            if (typeof confetti !== 'function') return;
+            if (big) {
+                confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
+                setTimeout(() => confetti({ particleCount: 65, angle: 60, spread: 55, origin: { x: 0, y: 0.7 } }), 180);
+                setTimeout(() => confetti({ particleCount: 65, angle: 120, spread: 55, origin: { x: 1, y: 0.7 } }), 320);
+            } else {
+                confetti({ particleCount: 28, spread: 50, origin: { y: 0.65 } });
+            }
+        }
+
+        // ============================================================
+        // 3. 배치도 렌더링 & 1초 자동 공개 로직
+        // ============================================================
+        function updateProgress(count) {
+            const pct = Math.round((count / REVEAL_ORDER.length) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-text').textContent = `${count} / ${REVEAL_ORDER.length}`;
+        }
+
+        function renderSeatMap(highlightId = null) {
+            const container = document.getElementById('seat-map');
+            container.innerHTML = '';
+
+            SEAT_CONFIG.forEach(rowObj => {
+                const rowWrap = document.createElement('div');
+                rowWrap.className = 'flex flex-col items-center gap-2 min-w-[340px]';
+
+                const label = document.createElement('div');
+                label.className = 'text-[11px] font-bold text-slate-400 tracking-wider uppercase';
+                label.textContent = rowObj.label;
+                rowWrap.appendChild(label);
+
+                const seatsDiv = document.createElement('div');
+                seatsDiv.className = rowObj.zigzag
+                    ? 'flex items-center justify-center gap-2 sm:gap-3.5 w-full'
+                    : 'flex items-center justify-center gap-3 sm:gap-8 w-full';
+
+                rowObj.seats.forEach(seat => {
+                    const card = document.createElement('div');
+                    const isAssigned = Boolean(seatAssignments[seat.id]);
+                    const baseSize = 'w-20 sm:w-28 h-20 sm:h-24 rounded-2xl flex flex-col items-center justify-center px-1.5 select-none';
+
+                    if (seat.fixed) {
+                        card.className = `seat-card seat-fixed ${baseSize}`;
+                        card.innerHTML = `
+                            <span class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-800 leading-none">${seat.fixedText}</span>
+                            <span class="text-[10px] sm:text-[11px] text-slate-500 mt-1.5 font-semibold text-center leading-tight">${seat.sub}</span>
+                        `;
+                    } else if (isAssigned) {
+                        const teamNum = parseInt(seatAssignments[seat.id], 10);
+                        const grad = TEAM_STYLES[(teamNum - 1) % TEAM_STYLES.length];
+                        card.className = `seat-card ${baseSize} bg-gradient-to-br ${grad} text-white border border-white/60 ${highlightId === seat.id ? 'seat-reveal ring-4 ring-white shadow-2xl' : ''}`;
+                        card.innerHTML = `
+                            <span class="text-2xl sm:text-3xl font-black tracking-tight leading-none drop-shadow-sm">${seatAssignments[seat.id]}</span>
+                            <span class="text-[10px] sm:text-[11px] text-white/90 mt-1.5 font-semibold">${seat.name}</span>
+                        `;
+                    } else {
+                        card.className = `seat-card seat-empty ${baseSize}`;
+                        card.innerHTML = `
+                            <span class="text-xl sm:text-2xl font-bold leading-none">?</span>
+                            <span class="text-[10px] sm:text-[11px] mt-1.5 font-semibold">${seat.name}</span>
+                        `;
+                    }
+                    seatsDiv.appendChild(card);
+                });
+
+                rowWrap.appendChild(seatsDiv);
+                container.appendChild(rowWrap);
+            });
+        }
+
+        function shuffle(arr) {
+            const a = arr.slice();
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function startAutoDraw() {
+            clearInterval(drawTimer);
+            seatAssignments = {};
+            renderSeatMap();
+            updateProgress(0);
+
+            const useCustomAudio = Boolean(customAudio);
+            const teams = shuffle(Array.from({ length: 11 }, (_, i) => `${i + 1}조`));
+            const allPool = Array.from({ length: 11 }, (_, i) => `${i + 1}조`);
+            const tickInterval = 220;
+            const totalSpinTime = 6000; // 무조건 6초 고정
+            const maxSpins = Math.floor(totalSpinTime / tickInterval);
+            let spinCount = 0;
+
+            if (useCustomAudio) {
+                customAudio.pause();
+                customAudio.currentTime = 0;
+                customAudio.volume = 1.0;
+                customAudio.onended = null;
+                customAudio.play().catch((err) => {
+                    showToast(`MP3 재생 실패: ${err.message || '브라우저에서 음소거/차단됨'}`);
+                });
+            }
+
+            showToast('🥁 두구두구두구... 6초 후 뒷자리부터 공개됩니다!');
+
+            const startSequentialReveal = () => {
+                clearInterval(drawTimer);
+                if (customAudio) {
+                    customAudio.pause();
+                    customAudio.currentTime = 0;
+                }
+                seatAssignments = {};
+                renderSeatMap(null);
+                updateProgress(0);
+                showToast('❓ 두구두구 종료! 뒷자리부터 하나씩 공개됩니다!');
+
+                setTimeout(() => {
+                    let lockedCount = 0;
+                    drawTimer = setInterval(() => {
+                        if (lockedCount >= REVEAL_ORDER.length) {
+                            clearInterval(drawTimer);
+                            drawTimer = null;
+                            playFanfare();
+                            fireConfetti(true);
+                            showToast('🎉 모든 조의 자리 배치가 완료되었습니다!');
+                            return;
+                        }
+
+                        const targetSeatId = REVEAL_ORDER[lockedCount];
+                        seatAssignments[targetSeatId] = teams[lockedCount];
+                        lockedCount++;
+
+                        renderSeatMap(targetSeatId);
+                        updateProgress(lockedCount);
+                        playPopSound();
+                        fireConfetti(false);
+                    }, 1000);
+                }, 1200);
+            };
+
+            // 1단계: 전체 자리 동시 룰렛 회전 (6초 고정)
+            drawTimer = setInterval(() => {
+                spinCount++;
+
+                REVEAL_ORDER.forEach(sid => {
+                    seatAssignments[sid] = allPool[Math.floor(Math.random() * allPool.length)];
+                });
+
+                renderSeatMap(null);
+
+                const progress = Math.min(1, spinCount / maxSpins);
+                const pct = Math.round(progress * 100);
+                const secLeft = Math.max(0, Math.ceil((totalSpinTime - spinCount * tickInterval) / 1000));
+                document.getElementById('progress-bar').style.width = `${pct}%`;
+                document.getElementById('progress-text').textContent = `${secLeft}초`;
+
+                if (spinCount >= maxSpins) {
+                    startSequentialReveal();
+                }
+            }, tickInterval);
+        }
+
+        function resetSeats() {
+            clearInterval(drawTimer);
+            drawTimer = null;
+            if (customAudio) {
+                customAudio.pause();
+                customAudio.currentTime = 0;
+            }
+            seatAssignments = {};
+            renderSeatMap();
+            updateProgress(0);
+            showToast('자리 배치를 초기화했습니다.');
+        }
+
+        function copyResult() {
+            const lines = ['[시무식 조별 자리배치 결과]'];
+            SEAT_CONFIG.forEach(r => {
+                const rowText = r.seats.map(s => {
+                    if (s.fixed) return `${s.fixedText}(${s.sub.replace(/<br>/g, '')})`;
+                    return `${s.name}: ${seatAssignments[s.id] || '미정'}`;
+                }).join(' | ');
+                lines.push(`${r.row}줄 → ${rowText}`);
+            });
+            const ta = document.createElement('textarea');
+            ta.value = lines.join('\n');
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('📋 배치 결과가 클립보드에 복사되었습니다!');
+        }
+
+        // 초기 실행
+        window.onload = function () {
+            renderSeatMap();
+            updateProgress(0);
+            loadSavedAudios();
+        };
+    </script>
+</body>
+</html>
