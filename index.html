@@ -163,13 +163,12 @@
             {
                 row: 2,
                 label: '2줄 · 중간줄',
-                zigzag: true,
+                zigzag: false,
                 seats: [
                     { id: '2-1', name: '2줄 1번' },
                     { id: '2-2', name: '2줄 2번' },
                     { id: '2-3', name: '2줄 3번' },
-                    { id: '2-4', name: '2줄 4번' },
-                    { id: '2-5', name: '2줄 5번' }
+                    { id: '2-4', name: '2줄 4번' }
                 ]
             },
             {
@@ -179,8 +178,8 @@
                 seats: [
                     { id: '3-1', name: '3줄 1번' },
                     { id: '3-2', name: '3줄 2번' },
-                    { id: '3-3', name: '3줄 3번', fixed: true, fixedText: '12조', sub: '홍보TF석' },
-                    { id: '3-4', name: '3줄 4번', fixed: true, fixedText: '13조', sub: '홍보TF석' }
+                    { id: '3-3', name: '3줄 3번' },
+                    { id: '3-4', name: '3줄 4번', fixed: true, fixedText: '12조', sub: '홍보TF석' }
                 ]
             },
             {
@@ -188,17 +187,18 @@
                 label: '4줄 · 맨 뒷줄 고정',
                 zigzag: false,
                 seats: [
-                    { id: '4-1', name: '4줄 1번', fixed: true, fixedText: '14조', sub: '장애인일자리' },
-                    { id: '4-2', name: '4줄 2번', fixed: true, fixedText: '15조', sub: '장애인일자리<br>+평화주간' },
-                    { id: '4-3', name: '4줄 3번', fixed: true, fixedText: '16조', sub: '평화주간' }
+                    { id: '4-1', name: '4줄 1번', fixed: true, fixedText: '13조', sub: '홍보TF석' },
+                    { id: '4-2', name: '4줄 2번', fixed: true, fixedText: '14조', sub: '장애인일자리' },
+                    { id: '4-3', name: '4줄 3번', fixed: true, fixedText: '15조', sub: '장애인일자리<br>+평화주간' },
+                    { id: '4-4', name: '4줄 4번', fixed: true, fixedText: '16조', sub: '평화주간' }
                 ]
             }
         ];
 
         // 공개 순서 (뒷자리 우선 선점 → 꼴찌는 1줄 1번)
         const REVEAL_ORDER = [
-            '3-2', '3-1',
-            '2-5', '2-4', '2-3', '2-2', '2-1',
+            '3-3', '3-2', '3-1',
+            '2-4', '2-3', '2-2', '2-1',
             '1-4', '1-3', '1-2', '1-1'
         ];
 
